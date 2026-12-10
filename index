@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Electoral College Lab</title>
+<meta name="claude:search" content="An interactive simulator of the U.S. Electoral College. Click states on a tile map to award their electoral votes to one of two candidates, watch the tally race toward 270, compare a modeled popular vote against the electoral vote, and try challenges such as forcing a 269–269 tie. Also known as an electoral map builder or 270 calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --page:#e8edf2; --panel:#ffffff; --panel-2:#f2f5f8; --ink:#14202e; --muted:#4f5e70; --line:#c9d3de;
+  --a:#2563c4; --a-ink:#ffffff; --b:#f0a81a; --b-ink:#1a1405; --u:#dde5ee; --u-split:#8b97a6;
+  --board:#0f1b2b; --board-ink:#f4f7fb; --a-on-board:#8dbaff; --b-on-board:#ffc65a; --focus:#14202e;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --page:#0e141c; --panel:#17202b; --panel-2:#1f2a37; --ink:#eaf0f6; --muted:#a3b2c4; --line:#2c3a4a;
+    --a:#4a86e8; --a-ink:#061226; --b:#f2b13a; --b-ink:#1a1405; --u:#263342; --u-split:#5f6d7e;
+    --board:#070c13; --focus:#eaf0f6;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0e141c; --panel:#17202b; --panel-2:#1f2a37; --ink:#eaf0f6; --muted:#a3b2c4; --line:#2c3a4a;
+  --a:#4a86e8; --a-ink:#061226; --b:#f2b13a; --b-ink:#1a1405; --u:#263342; --u-split:#5f6d7e;
+  --board:#070c13; --focus:#eaf0f6;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--page);color:var(--ink);font:400 16px/1.5 'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px))}
+h1,h2{font-family:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;margin:0;line-height:1.05}
+h1{font-weight:700;font-size:clamp(2rem,5vw,3.2rem)}
+h2{font-weight:700;font-size:1.6rem;margin-bottom:10px}
+p{margin:0 0 .7em}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.lede{margin:.45rem 0 0;color:var(--muted);max-width:58ch;font-size:1.05rem}
+
+/* buttons */
+.btn{font:600 .95rem 'Barlow',system-ui,sans-serif;padding:9px 14px;border-radius:9px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn.small{padding:6px 10px;font-size:.88rem}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{font:600 .95rem 'Barlow',system-ui,sans-serif;border:0;background:transparent;color:var(--ink);padding:9px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--page)}
+
+/* scoreboard */
+.board{background:var(--board);color:var(--board-ink);border-radius:14px;padding:18px 22px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);grid-template-areas:"a mid b";gap:20px;align-items:center}
+.cand{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cand.a{grid-area:a}.cand.b{grid-area:b;align-items:flex-end;text-align:right}
+.mid{grid-area:mid}
+.cand input{width:100%;background:transparent;border:0;border-bottom:2px solid currentColor;color:var(--board-ink);font:600 1.3rem 'Barlow Condensed','Arial Narrow',sans-serif;padding:2px 0;border-radius:0}
+.cand.a input{border-color:var(--a-on-board)}
+.cand.b input{border-color:var(--b-on-board);text-align:right}
+.big{font:700 clamp(3.2rem,9vw,5.8rem)/.9 'Barlow Condensed','Arial Narrow',sans-serif;font-variant-numeric:tabular-nums}
+.cand.a .big{color:var(--a-on-board)}.cand.b .big{color:var(--b-on-board)}
+.barwrap{position:relative;margin-top:24px}
+.bar{position:relative;height:30px;background:rgba(255,255,255,.14);border-radius:8px;overflow:hidden}
+.fill{position:absolute;top:0;bottom:0;width:0;transition:width .25s ease}
+.fill.a{left:0;background:var(--a-on-board)}.fill.b{right:0;background:var(--b-on-board)}
+.mark{position:absolute;left:50%;top:-6px;bottom:-6px;width:3px;margin-left:-1.5px;background:#fff;border-radius:2px}
+.marklbl{position:absolute;left:50%;top:-26px;transform:translateX(-50%);font:600 .95rem 'Barlow Condensed',sans-serif;white-space:nowrap}
+.status{margin:12px 0 0;text-align:center;min-height:3em;font-size:1.02rem}
+
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 18px}
+.tools .gap{flex:1}
+
+/* layout */
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+
+/* map */
+.map{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:clamp(3px,.7vw,6px)}
+.tile{position:relative;align-self:start;aspect-ratio:1/1;padding:0;border:2px solid transparent;border-radius:clamp(5px,1vw,10px);background:var(--u);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed','Arial Narrow',sans-serif;transition:background-color .12s ease}
+.tile.a{background:var(--a);color:var(--a-ink)}
+.tile.b{background:var(--b);color:var(--b-ink)}
+.tile.u{border:1.5px dashed var(--line)}
+.tile.sel{outline:3px solid var(--ink);outline-offset:1px;z-index:1}
+.tile:hover{filter:brightness(1.07)}
+.lbl{display:flex;flex-direction:column;align-items:center;line-height:1}
+.ab{font-weight:700;font-size:clamp(.72rem,2.2vw,1.2rem)}
+.ev{font-weight:500;font-size:clamp(.62rem,1.7vw,.95rem);opacity:.92}
+.mk{position:absolute;top:2px;left:4px;font:700 clamp(.5rem,1.1vw,.72rem)/1 'Barlow',sans-serif;opacity:.85}
+.tile.split{border-color:transparent;color:var(--ink)}
+.tile.split .lbl{background:var(--panel);color:var(--ink);border-radius:5px;padding:2px 4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;font-size:.92rem;color:var(--muted)}
+.legend span.k{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block;background:var(--u);border:1.5px solid var(--line)}
+.sw.a{background:var(--a);border-color:var(--a)}.sw.b{background:var(--b);border-color:var(--b)}
+.sw.s{background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%);border-color:transparent}
+.hint{margin:10px 0 0;color:var(--muted);font-size:.95rem}
+
+/* inspector */
+.evline{color:var(--muted);margin:2px 0 12px}
+.eq{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.eq .box{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:6px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px}
+.eq .box b{font:700 1.8rem/1 'Barlow Condensed',sans-serif}
+.eq .box span{font-size:.82rem;color:var(--muted)}
+.eq .box.total{background:var(--ink);color:var(--page);border-color:var(--ink)}
+.eq .box.total span{color:inherit;opacity:.85}
+.eq .op{align-self:center;font:600 1.4rem 'Barlow Condensed',sans-serif;color:var(--muted)}
+.rule{font-size:.98rem}
+.srow{margin:12px 0}
+.shead{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;flex-wrap:wrap}
+.slabel{font-weight:600}
+.sval{color:var(--muted)}
+.track{position:relative;padding:8px 0}
+.track::after{content:"";position:absolute;left:50%;top:3px;bottom:3px;width:2px;margin-left:-1px;background:var(--ink);opacity:.45;pointer-events:none}
+input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:14px;border-radius:7px;background:var(--u);margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:14px;background:transparent;border-radius:7px}
+input[type=range]::-moz-range-track{height:14px;background:transparent;border-radius:7px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:26px;height:26px;margin-top:-6px;border-radius:50%;background:var(--panel);border:3px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--panel);border:3px solid var(--ink)}
+.out p{margin:.5em 0}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.compare div{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:.92rem}
+.compare small{display:block;color:var(--muted);font-size:.8rem;margin-bottom:2px}
+.compare b{font:700 1.15rem 'Barlow Condensed',sans-serif}
+.note{font-size:.88rem;color:var(--muted)}
+
+/* popular vs electoral */
+.pvrow{margin-bottom:14px}
+.pvlabel{font-weight:600;margin-bottom:4px}
+.dual{display:flex;height:34px;border-radius:8px;overflow:hidden;background:var(--u)}
+.sg{display:flex;align-items:center;justify-content:center;font:700 1.05rem 'Barlow Condensed',sans-serif;white-space:nowrap;min-width:0;transition:width .25s ease}
+.sg.a{background:var(--a);color:var(--a-ink)}.sg.b{background:var(--b);color:var(--b-ink)}.sg.u{background:transparent}
+.pvcap{font-size:.88rem;color:var(--muted);margin-top:4px}
+.callout{border-left:5px solid var(--ink);background:var(--panel-2);border-radius:0 9px 9px 0;padding:10px 12px;font-size:.95rem}
+
+/* missions */
+.missions{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.missions li{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.missions .ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);display:grid;place-items:center;font-weight:700;color:transparent}
+.missions li.done{border-color:var(--ink)}
+.missions li.done .ck{background:var(--ink);border-color:var(--ink);color:var(--page)}
+.missions .t{font-weight:600}
+.missions .d{font-size:.92rem;color:var(--muted)}
+
+/* explainer */
+.how,.talk{margin-top:20px}
+ol.steps{list-style:none;counter-reset:st;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+ol.steps li{counter-increment:st;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+ol.steps li::before{content:counter(st);display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--page);font:700 1.05rem 'Barlow Condensed',sans-serif;margin-bottom:6px}
+ol.steps b{display:block;font-size:1.05rem;margin-bottom:2px}
+ol.steps span{font-size:.95rem;color:var(--muted)}
+.talk ul{margin:0;padding-left:1.2rem;display:grid;gap:8px;max-width:78ch}
+.foot{margin:18px 2px 0;color:var(--muted);font-size:.88rem;max-width:90ch}
+
+@media (max-width:900px){
+  .main{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{padding-top:14px}
+  .panel{padding:12px 10px}
+  .board{grid-template-columns:1fr 1fr;grid-template-areas:"a b" "mid mid";padding:14px 14px 12px;gap:14px}
+  .missions li{grid-template-columns:28px 1fr}
+  .missions li .btn{grid-column:2;justify-self:start}
+  .compare{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion: reduce){
+  .fill,.sg,.tile{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>Electoral College Lab</h1>
+      <p class="lede">Award states to a candidate and watch 538 electoral votes add up. The first to 270 wins the presidency.</p>
+    </div>
+    <button class="btn" id="theme" type="button">Switch light/dark</button>
+  </header>
+
+  <section class="board" aria-label="Electoral vote tally">
+    <div class="cand a">
+      <input id="nameA" value="Candidate A" maxlength="20" aria-label="Name of the blue candidate">
+      <div class="big" id="evA">0</div>
+    </div>
+    <div class="mid">
+      <div class="barwrap">
+        <span class="marklbl">270 to win</span>
+        <div class="bar"><div class="fill a" id="fillA"></div><div class="fill b" id="fillB"></div></div>
+        <span class="mark"></span>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="cand b">
+      <input id="nameB" value="Candidate B" maxlength="20" aria-label="Name of the amber candidate">
+      <div class="big" id="evB">0</div>
+    </div>
+  </section>
+
+  <div class="tools">
+    <div class="seg" role="group" aria-label="What a click on a state does">
+      <button type="button" id="modePaint" aria-pressed="true">Paint states</button>
+      <button type="button" id="modeInspect" aria-pressed="false">Inspect only</button>
+    </div>
+    <span class="gap"></span>
+    <button class="btn" type="button" id="bClear">Clear map</button>
+    <button class="btn" type="button" id="bRandom">Random election</button>
+  </div>
+
+  <div class="main">
+    <div class="col">
+      <section class="panel" aria-label="Map of the states">
+        <div class="map" id="map"></div>
+        <div class="legend" id="legend"></div>
+        <p class="hint" id="hint"></p>
+      </section>
+
+      <section class="panel" aria-label="Challenges">
+        <h2>Three challenges</h2>
+        <ul class="missions" id="missions"></ul>
+      </section>
+    </div>
+
+    <div class="col">
+      <aside class="panel" id="insp" aria-label="State details">
+        <h2 id="iName"></h2>
+        <p class="evline" id="iEv"></p>
+        <div class="eq" id="iEq"></div>
+        <p class="rule" id="iRule"></p>
+        <div id="iSliders"></div>
+        <div class="out" id="iOut"></div>
+        <button class="btn small" type="button" id="iReset">Reset this state</button>
+      </aside>
+
+      <section class="panel" aria-label="Popular vote compared with electoral vote">
+        <h2>Popular vote vs. electoral vote</h2>
+        <div id="pvBody"></div>
+        <p class="note">Classroom model: each state’s turnout is assumed proportional to its House seats, so the popular vote is only an estimate.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel how" aria-label="How the Electoral College works">
+    <h2>How a presidential election actually works</h2>
+    <ol class="steps">
+      <li><b>Seats become votes</b><span>Each state gets one elector per U.S. House seat plus two for its senators. D.C. gets three under the 23rd Amendment. That is 435 + 100 + 3 = 538.</span></li>
+      <li><b>Voters choose slates of electors</b><span>On Election Day, voters in each state pick between slates of electors who are pledged to the candidates.</span></li>
+      <li><b>Most states: winner takes all</b><span>In 48 states and D.C., the statewide winner gets every electoral vote. Maine and Nebraska give two votes to the statewide winner and one to the winner of each congressional district.</span></li>
+      <li><b>Electors vote in December</b><span>Each state’s electors meet, usually in the state capital, in mid-December and cast their ballots for president and vice president.</span></li>
+      <li><b>Congress counts on January 6</b><span>The House and Senate meet in joint session to count the electoral votes. A candidate needs 270, a majority of 538. The winner is sworn in on January 20.</span></li>
+      <li><b>No majority? The House decides</b><span>Under the 12th Amendment, the House chooses the president, with each state delegation casting one vote (26 needed). The Senate chooses the vice president.</span></li>
+    </ol>
+  </section>
+
+  <section class="panel talk" aria-label="Discussion questions">
+    <h2>Questions worth arguing about</h2>
+    <ul>
+      <li>A candidate can win the most votes nationwide and still lose the presidency. By the usual count it has happened five times (1824, 1876, 1888, 2000, 2016). Use challenge two to build one. Is that a flaw, or a natural result of a federal system?</li>
+      <li>In a winner-take-all state, extra votes for the winner and all votes for the loser add no electoral votes. How might that shape where campaigns spend their time and money?</li>
+      <li>Every state has at least three electoral votes because of the two Senate seats. Who gains from that rule, and who loses?</li>
+      <li>Reform ideas include awarding votes proportionally, copying Maine and Nebraska’s district method, the National Popular Vote Interstate Compact, a direct popular vote, or keeping the system as is. What does each one trade away?</li>
+    </ul>
+  </section>
+
+  <p class="foot">Electoral votes follow the 2020 Census apportionment, which applies to the 2024 and 2028 elections (National Archives). As of December 2026, Maine and Nebraska still use the congressional-district method; lawmakers in both states have debated changes, so check current law before 2028. Colors and candidate names are neutral on purpose.</p>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+var clamp = function(x,a,b){ return Math.min(b,Math.max(a,x)); };
+var rnd = function(a,b){ return a + Math.random()*(b-a); };
+var randn = function(){ var u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+var r1 = function(x){ x = Math.round(x*10)/10; return x===50 ? 50.1 : x; };
+
+// [abbr, name, electoral votes, column, row] on an 11 x 8 tile grid
+var DATA = [
+['AK','Alaska',3,0,0],['ME','Maine',4,10,0],
+['WI','Wisconsin',10,5,1],['VT','Vermont',3,9,1],['NH','New Hampshire',4,10,1],
+['WA','Washington',12,0,2],['ID','Idaho',4,1,2],['MT','Montana',4,2,2],['ND','North Dakota',3,3,2],['MN','Minnesota',10,4,2],['IL','Illinois',19,5,2],['MI','Michigan',15,6,2],['NY','New York',28,8,2],['MA','Massachusetts',11,9,2],
+['OR','Oregon',8,0,3],['NV','Nevada',6,1,3],['WY','Wyoming',3,2,3],['SD','South Dakota',3,3,3],['IA','Iowa',6,4,3],['IN','Indiana',11,5,3],['OH','Ohio',17,6,3],['PA','Pennsylvania',19,7,3],['NJ','New Jersey',14,8,3],['CT','Connecticut',7,9,3],['RI','Rhode Island',4,10,3],
+['CA','California',54,0,4],['UT','Utah',6,1,4],['CO','Colorado',10,2,4],['NE','Nebraska',5,3,4],['MO','Missouri',10,4,4],['KY','Kentucky',8,5,4],['WV','West Virginia',4,6,4],['VA','Virginia',13,7,4],['MD','Maryland',10,8,4],['DE','Delaware',3,9,4],
+['AZ','Arizona',11,1,5],['NM','New Mexico',5,2,5],['KS','Kansas',6,3,5],['AR','Arkansas',6,4,5],['TN','Tennessee',11,5,5],['NC','North Carolina',16,6,5],['SC','South Carolina',9,7,5],['DC','District of Columbia',3,8,5],
+['OK','Oklahoma',7,3,6],['LA','Louisiana',8,4,6],['MS','Mississippi',6,5,6],['AL','Alabama',9,6,6],['GA','Georgia',16,7,6],
+['HI','Hawaii',4,0,7],['TX','Texas',40,3,7],['FL','Florida',30,7,7]
+];
+
+var S = DATA.map(function(d){
+  var split = (d[0]==='ME' || d[0]==='NE');
+  return { ab:d[0], name:d[1], ev:d[2], col:d[3], row:d[4], share:null, dist: split ? new Array(d[2]-2).fill(null) : null, el:null };
+});
+
+var names = { A:'Candidate A', B:'Candidate B' };
+var selected = S.filter(function(s){ return s.ab==='PA'; })[0];
+var mode = 'paint';
+var rows = [];
+
+// share = percent of the state's vote won by candidate A
+var win = function(v){ return v==null ? null : (v>50 ? 'A' : (v<50 ? 'B' : null)); };
+var weight = function(s){ return Math.max(1, s.ev-2); };
+
+function evFor(s){
+  var r = {A:0,B:0,U:0};
+  if(!s.dist){
+    var w = win(s.share);
+    r[w||'U'] += s.ev;
+    return r;
+  }
+  r[win(s.share)||'U'] += 2;
+  s.dist.forEach(function(d){ r[win(d)||'U'] += 1; });
+  return r;
+}
+function totals(){
+  var t = {A:0,B:0,U:0};
+  S.forEach(function(s){ var r=evFor(s); t.A+=r.A; t.B+=r.B; t.U+=r.U; });
+  return t;
+}
+function setAll(s,v){ s.share = v; if(s.dist) s.dist = s.dist.map(function(){ return v; }); }
+function popular(){
+  var wa=0, wt=0, n=0;
+  S.forEach(function(s){ if(s.share==null) return; var w=weight(s); wa+=w*s.share; wt+=w; n++; });
+  return wt ? { a: wa/wt, n:n } : null;
+}
+
+// Fewest jurisdictions whose electoral votes reach 270
+var minN = (function(){
+  var sorted = S.slice().sort(function(a,b){ return b.ev-a.ev; });
+  var sum=0, n=0;
+  for(var i=0;i<sorted.length;i++){ sum+=sorted[i].ev; n++; if(sum>=270) break; }
+  return { n:n, sum:sum };
+})();
+var topSet = function(){ return S.slice().sort(function(a,b){ return b.ev-a.ev; }).slice(0,minN.n); };
+
+/* ---------- build the map ---------- */
+var mapEl = $('map');
+S.forEach(function(s){
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'tile u';
+  b.style.gridColumn = String(s.col+1);
+  b.style.gridRow = String(s.row+1);
+  b.innerHTML = '<span class="mk"></span><span class="lbl"><span class="ab">'+s.ab+'</span><span class="ev">'+s.ev+'</span></span>';
+  b.addEventListener('click', function(){ onTile(s); });
+  s.el = b;
+  mapEl.appendChild(b);
+});
+
+function paintTile(s){
+  var r = evFor(s), el = s.el, cls = 'tile', mk = '', desc;
+  el.style.background = '';
+  if(s.dist){
+    if(r.A + r.B === 0){ cls += ' u'; desc = 'undecided'; }
+    else {
+      cls += ' split';
+      var p = 0, stops = [];
+      var seg = function(c,n){ if(n>0){ stops.push(c+' '+(p/s.ev*100)+'% '+((p+n)/s.ev*100)+'%'); p+=n; } };
+      seg('var(--a)',r.A); seg('var(--b)',r.B); seg('var(--u-split)',r.U);
+      el.style.background = 'linear-gradient(90deg,'+stops.join(',')+')';
+      desc = names.A+' '+r.A+', '+names.B+' '+r.B+(r.U ? ', undecided '+r.U : '');
+    }
+  } else {
+    var w = win(s.share);
+    if(w){ cls += w==='A' ? ' a' : ' b'; mk = w; desc = 'won by '+names[w]; }
+    else { cls += ' u'; desc = 'undecided'; }
+  }
+  if(s===selected) cls += ' sel';
+  el.className = cls;
+  el.querySelector('.mk').textContent = mk;
+  var label = s.name+', '+s.ev+' electoral votes, '+desc;
+  el.setAttribute('aria-label', label);
+  el.title = label;
+}
+
+/* ---------- click handling ---------- */
+function cycle(s){
+  var w = win(s.share);
+  if(!w) setAll(s,55);
+  else if(w==='A') setAll(s,45);
+  else setAll(s,null);
+}
+function onTile(s){
+  var changed = (selected!==s);
+  selected = s;
+  if(mode==='paint') cycle(s);
+  if(changed) buildInspector();
+  renderAll();
+}
+
+/* ---------- scoreboard ---------- */
+function isComplete(){ return S.every(function(s){ return evFor(s).U===0; }); }
+
+function statusText(t, complete){
+  if(t.A + t.B === 0) return 'Click a state to award its electoral votes. The first candidate to 270 wins.';
+  var W = t.A>=270 ? 'A' : (t.B>=270 ? 'B' : null);
+  if(W){
+    var tail = t.U>0 ? ' The '+t.U+' undecided votes can’t change that.' : '';
+    return names[W]+' wins the presidency with '+t[W]+' electoral votes.'+tail;
+  }
+  if(complete) return t.A+'–'+t.B+' tie. Nobody has a majority, so the House of Representatives chooses the president (one vote per state delegation) and the Senate chooses the vice president.';
+  return names.A+' needs '+(270-t.A)+' more. '+names.B+' needs '+(270-t.B)+' more. '+t.U+' electoral votes are still undecided.';
+}
+
+function updateBoard(t, complete){
+  $('evA').textContent = t.A;
+  $('evB').textContent = t.B;
+  $('fillA').style.width = (t.A/538*100)+'%';
+  $('fillB').style.width = (t.B/538*100)+'%';
+  $('status').textContent = statusText(t, complete);
+}
+
+/* ---------- legend ---------- */
+function updateLegend(){
+  $('legend').innerHTML =
+    '<span class="k"><i class="sw a"></i>'+esc(names.A)+' wins</span>'+
+    '<span class="k"><i class="sw b"></i>'+esc(names.B)+' wins</span>'+
+    '<span class="k"><i class="sw"></i>Undecided</span>'+
+    '<span class="k"><i class="sw s"></i>Maine and Nebraska can split</span>';
+  $('hint').textContent = mode==='paint'
+    ? 'Each click moves a state through undecided, '+names.A+', then '+names.B+'. The small letter in a tile’s corner repeats the winner for readers who can’t rely on color.'
+    : 'Inspect mode: clicking a state only selects it. Switch back to Paint states to award votes.';
+}
+
+/* ---------- inspector ---------- */
+function buildInspector(){
+  var s = selected;
+  $('iName').textContent = s.name;
+  $('iEv').textContent = s.ev+' electoral votes';
+  var eq;
+  if(s.ab==='DC'){
+    eq = '<div class="box total"><b>3</b><span>23rd Amendment</span></div>';
+  } else {
+    var h = s.ev-2;
+    eq = '<div class="box"><b>'+h+'</b><span>House seat'+(h>1?'s':'')+'</span></div><span class="op">+</span>'+
+         '<div class="box"><b>2</b><span>Senators</span></div><span class="op">=</span>'+
+         '<div class="box total"><b>'+s.ev+'</b><span>electoral votes</span></div>';
+  }
+  $('iEq').innerHTML = eq;
+  $('iRule').textContent = s.dist
+    ? 'Split method: the statewide winner gets 2 electoral votes, and the winner of each congressional district gets 1.'
+    : (s.ab==='DC'
+        ? 'Winner-take-all: the winner of the D.C. vote gets all 3 electoral votes.'
+        : 'Winner-take-all: whoever wins the statewide vote gets all '+s.ev+' electoral votes.');
+
+  var box = $('iSliders');
+  box.innerHTML = '';
+  rows = [];
+  var defs = [];
+  if(s.dist){
+    defs.push({ label:'Statewide vote · 2 electoral votes', get:function(){ return s.share; }, set:function(v){ s.share=v; } });
+    s.dist.forEach(function(_,i){
+      defs.push({ label:'District '+(i+1)+' · 1 electoral vote', get:function(){ return s.dist[i]; }, set:function(v){ s.dist[i]=v; } });
+    });
+  } else {
+    defs.push({ label:'Statewide vote · '+s.ev+' electoral votes', get:function(){ return s.share; }, set:function(v){ s.share=v; } });
+  }
+  defs.forEach(function(d){
+    var row = document.createElement('div');
+    row.className = 'srow';
+    row.innerHTML = '<div class="shead"><span class="slabel"></span><span class="sval"></span></div><div class="track"><input type="range" min="0" max="100" step="0.1" value="50"></div>';
+    row.querySelector('.slabel').textContent = d.label;
+    var inp = row.querySelector('input');
+    inp.addEventListener('input', function(){ d.set(parseFloat(inp.value)); renderAll(); });
+    d.row = row; d.inp = inp;
+    rows.push(d);
+    box.appendChild(row);
+  });
+}
+
+function updateInspector(){
+  var s = selected;
+  rows.forEach(function(d){
+    var v = d.get(), x = (v==null) ? 50 : v;
+    if(parseFloat(d.inp.value) !== x) d.inp.value = x;
+    d.inp.style.background = (v==null) ? 'var(--u)' : 'linear-gradient(90deg,var(--a) '+x+'%,var(--b) '+x+'%)';
+    d.inp.setAttribute('aria-label', d.label+': share of the vote for '+names.A);
+    d.row.querySelector('.sval').textContent = (v==null) ? 'Undecided' : names.A+' '+x.toFixed(1)+'% · '+names.B+' '+(100-x).toFixed(1)+'%';
+  });
+
+  var r = evFor(s), html = '';
+  if(!s.dist){
+    var w = win(s.share);
+    if(s.share==null){
+      html = '<p>Not decided yet. Drag the slider to set the vote, or click the state in Paint mode.</p>';
+    } else if(!w){
+      html = '<p>Dead heat at 50–50. Real states have recount rules for margins this close.</p>';
+    } else {
+      var l = (w==='A') ? 'B' : 'A';
+      var ws = (w==='A') ? s.share : 100-s.share;
+      var ls = 100-ws;
+      var pa = s.ev*s.share/100, pb = s.ev-pa;
+      html = '<p><strong>'+esc(names[w])+' wins all '+s.ev+' electoral votes</strong> with '+ws.toFixed(1)+'% of the vote.</p>'+
+             '<p>The other '+ls.toFixed(1)+'% for '+esc(names[l])+' earns no electoral votes here. Winning by 0.1 points or by 30 gives the same '+s.ev+'.</p>'+
+             '<div class="compare">'+
+               '<div><small>Winner-take-all (real rule)</small><b>'+esc(names.A)+' '+(w==='A'?s.ev:0)+' · '+esc(names.B)+' '+(w==='B'?s.ev:0)+'</b></div>'+
+               '<div><small>If split in proportion (thought experiment)</small><b>'+esc(names.A)+' '+pa.toFixed(1)+' · '+esc(names.B)+' '+pb.toFixed(1)+'</b></div>'+
+             '</div>';
+    }
+  } else {
+    html = '<p><strong>Result here: '+esc(names.A)+' '+r.A+' · '+esc(names.B)+' '+r.B+(r.U?' · undecided '+r.U:'')+'.</strong></p>'+
+           '<p>This is how one state can divide its electoral votes. Try giving the statewide vote to one candidate and a district to the other.</p>'+
+           '<p class="note">Both Maine and Nebraska still use this method as of December 2026.</p>';
+  }
+  $('iOut').innerHTML = html;
+}
+
+/* ---------- popular vs electoral ---------- */
+function barHTML(label, segs, caption){
+  var inner = segs.map(function(g){
+    return '<div class="sg '+g.c+'" style="width:'+g.w+'%">'+(g.w>=13 ? esc(g.t) : '')+'</div>';
+  }).join('');
+  return '<div class="pvrow"><div class="pvlabel">'+label+'</div><div class="dual">'+inner+'</div><div class="pvcap">'+caption+'</div></div>';
+}
+
+function updatePV(t, complete){
+  var pv = popular(), html = '';
+  if(pv){
+    html += barHTML('Popular vote (modeled)',
+      [{c:'a',w:pv.a,t:pv.a.toFixed(1)+'%'},{c:'b',w:100-pv.a,t:(100-pv.a).toFixed(1)+'%'}],
+      esc(names.A)+' '+pv.a.toFixed(1)+'% · '+esc(names.B)+' '+(100-pv.a).toFixed(1)+'%'+(pv.n<51 ? ' · based on '+pv.n+' of 51 so far' : ''));
+  } else {
+    html += barHTML('Popular vote (modeled)', [{c:'u',w:100,t:''}], 'Set a state’s vote share to see this.');
+  }
+  html += barHTML('Electoral vote',
+    [{c:'a',w:t.A/538*100,t:String(t.A)},{c:'u',w:t.U/538*100,t:''},{c:'b',w:t.B/538*100,t:String(t.B)}],
+    esc(names.A)+' '+t.A+' · '+esc(names.B)+' '+t.B+(t.U ? ' · undecided '+t.U : ''));
+
+  var ecW = t.A>=270 ? 'A' : (t.B>=270 ? 'B' : null);
+  if(complete && pv){
+    var pvW = pv.a>50 ? 'A' : (pv.a<50 ? 'B' : null);
+    if(!ecW){
+      html += '<div class="callout"><strong>Tied at 269–269.</strong> No majority, so the House decides.</div>';
+    } else if(pvW && pvW!==ecW){
+      html += '<div class="callout"><strong>Split decision.</strong> '+esc(names[pvW])+' leads the modeled national popular vote, but '+esc(names[ecW])+' wins the Electoral College. By the usual count this has happened five times (1824, 1876, 1888, 2000, 2016).</div>';
+    } else if(pvW){
+      html += '<div class="callout">Both measures agree: '+esc(names[ecW])+' leads the popular vote and wins the Electoral College. That is the usual outcome.</div>';
+    }
+  }
+  $('pvBody').innerHTML = html;
+}
+
+/* ---------- challenges ---------- */
+var missionDefs = [
+  { title:'Win with the fewest states', btn:'Show me', run:function(){ fewest(); } },
+  { title:'Lose the popular vote, win the presidency', btn:'Show me', run:function(){ splitMap(); } },
+  { title:'Force a 269–269 tie', btn:'Show me', run:function(){ tie(); } }
+];
+var mList = $('missions');
+missionDefs.forEach(function(m){
+  var li = document.createElement('li');
+  li.innerHTML = '<span class="ck" aria-hidden="true">✓</span><div><div class="t"></div><div class="d"></div></div><button class="btn small" type="button"></button>';
+  li.querySelector('.t').textContent = m.title;
+  var b = li.querySelector('button');
+  b.textContent = m.btn;
+  b.addEventListener('click', function(){ m.run(); buildInspector(); renderAll(); });
+  m.li = li;
+  mList.appendChild(li);
+});
+
+function updateMissions(t, complete){
+  var W = t.A>=270 ? 'A' : (t.B>=270 ? 'B' : null);
+  var k = W ? S.filter(function(s){ return win(s.share)===W; }).length : 0;
+  var pv = popular();
+  var pvW = pv ? (pv.a>50 ? 'A' : (pv.a<50 ? 'B' : null)) : null;
+  var split = !!(complete && W && pvW && pvW!==W);
+
+  var res = [];
+  // 1: fewest states
+  if(W){
+    var txt = names[W]+' reached 270 with '+k+' statewide wins. ';
+    if(k>minN.n) txt += 'Can you do it with '+minN.n+' or fewer?';
+    else if(k===minN.n) txt += 'That matches the fewest a state-by-state map needs.';
+    else txt += 'Fewer than a state-by-state map needs, so district votes helped.';
+    res.push({ done:k<=minN.n, text:txt });
+  } else {
+    res.push({ done:false, text:'Reach 270 using as few statewide wins as you can. The '+minN.n+' largest states already hold '+minN.sum+'.' });
+  }
+  // 2: split decision
+  if(split){
+    res.push({ done:true, text:names[W]+' wins the presidency while '+names[W==='A'?'B':'A']+' leads the modeled popular vote.' });
+  } else if(complete && W){
+    res.push({ done:false, text:'The map is complete, but the popular vote winner also wins. Try winning big states narrowly and losing the rest by a lot.' });
+  } else {
+    res.push({ done:false, text:'Fill in all 51 and compare the two bars. Narrow wins in big states are the key.' });
+  }
+  // 3: tie
+  if(t.A===269 && t.B===269) res.push({ done:true, text:'Tied. No majority, so the House picks the president.' });
+  else res.push({ done:false, text:'Now '+t.A+'–'+t.B+'. The total is always 538, so a tie means exactly 269 each.' });
+
+  missionDefs.forEach(function(m,i){
+    m.li.classList.toggle('done', res[i].done);
+    m.li.querySelector('.d').textContent = res[i].text;
+  });
+}
+
+/* ---------- scenarios ---------- */
+function clearAll(){ S.forEach(function(s){ setAll(s,null); }); }
+
+function randomElection(){
+  var swing = rnd(-3,3);
+  S.forEach(function(s){
+    var base = r1(clamp(50+swing+randn()*9, 28, 74));
+    s.share = base;
+    if(s.dist) s.dist = s.dist.map(function(){ return r1(clamp(base+randn()*5, 25, 78)); });
+  });
+}
+function fewest(){
+  var top = topSet();
+  S.forEach(function(s){ setAll(s, top.indexOf(s)>=0 ? r1(rnd(51,62)) : r1(rnd(38,49))); });
+}
+function splitMap(){
+  var top = topSet();
+  S.forEach(function(s){ setAll(s, top.indexOf(s)>=0 ? r1(rnd(50.2,52)) : r1(rnd(30,44))); });
+}
+function tie(){
+  var items = S.slice().sort(function(){ return Math.random()-.5; });
+  var T = 269, n = items.length, reach = [], i, v;
+  for(i=0;i<=n;i++) reach.push(new Uint8Array(T+1));
+  reach[0][0] = 1;
+  for(i=0;i<n;i++){
+    var e = items[i].ev;
+    for(v=0;v<=T;v++){
+      if(reach[i][v]){ reach[i+1][v]=1; if(v+e<=T) reach[i+1][v+e]=1; }
+    }
+  }
+  var pick = [], rem = T;
+  for(i=n;i>0;i--){
+    if(reach[i-1][rem]) continue;
+    pick.push(items[i-1]); rem -= items[i-1].ev;
+  }
+  S.forEach(function(s){ setAll(s, pick.indexOf(s)>=0 ? r1(rnd(51,64)) : r1(rnd(36,49))); });
+}
+
+/* ---------- render ---------- */
+function renderAll(){
+  S.forEach(paintTile);
+  var t = totals(), complete = isComplete();
+  updateBoard(t, complete);
+  updateLegend();
+  updatePV(t, complete);
+  updateMissions(t, complete);
+  updateInspector();
+}
+
+/* ---------- controls ---------- */
+function setMode(m){
+  mode = m;
+  $('modePaint').setAttribute('aria-pressed', String(m==='paint'));
+  $('modeInspect').setAttribute('aria-pressed', String(m==='inspect'));
+  updateLegend();
+}
+$('modePaint').addEventListener('click', function(){ setMode('paint'); });
+$('modeInspect').addEventListener('click', function(){ setMode('inspect'); });
+$('bClear').addEventListener('click', function(){ clearAll(); renderAll(); });
+$('bRandom').addEventListener('click', function(){ randomElection(); renderAll(); });
+$('iReset').addEventListener('click', function(){ setAll(selected,null); renderAll(); });
+$('nameA').addEventListener('input', function(){ names.A = $('nameA').value.trim() || 'Candidate A'; renderAll(); });
+$('nameB').addEventListener('input', function(){ names.B = $('nameB').value.trim() || 'Candidate B'; renderAll(); });
+$('theme').addEventListener('click', function(){
+  var root = document.documentElement;
+  var cur = root.getAttribute('data-theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  root.setAttribute('data-theme', cur==='dark' ? 'light' : 'dark');
+});
+
+buildInspector();
+renderAll();
+})();
+</script>
+</body>
+</html>
