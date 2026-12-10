@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Electoral College Lab</title>
-<meta name="claude:search" content="An interactive simulator of the U.S. Electoral College. Click states on a tile map to award their electoral votes to one of two candidates, watch the tally race toward 270, compare a modeled popular vote against the electoral vote, and try challenges such as forcing a 269–269 tie. Also known as an electoral map builder or 270 calculator.">
+<meta name="claude:search" content="An interactive simulator and self-paced lesson on the U.S. Electoral College. Predict, then click states on a tile map to award electoral votes, race toward 270, compare a modeled popular vote with the electoral vote, and complete challenges with hints and feedback. Includes a short knowledge check, written reflection, and a copyable results summary.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,6 +14,7 @@
   --page:#e8edf2; --panel:#ffffff; --panel-2:#f2f5f8; --ink:#14202e; --muted:#4f5e70; --line:#c9d3de;
   --a:#2563c4; --a-ink:#ffffff; --b:#f0a81a; --b-ink:#1a1405; --u:#dde5ee; --u-split:#8b97a6;
   --board:#0f1b2b; --board-ink:#f4f7fb; --a-on-board:#8dbaff; --b-on-board:#ffc65a; --focus:#14202e;
+  --ok:#1b7f4b; --no:#b3261e;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
@@ -23,14 +24,14 @@
     color-scheme:dark;
     --page:#0e141c; --panel:#17202b; --panel-2:#1f2a37; --ink:#eaf0f6; --muted:#a3b2c4; --line:#2c3a4a;
     --a:#4a86e8; --a-ink:#061226; --b:#f2b13a; --b-ink:#1a1405; --u:#263342; --u-split:#5f6d7e;
-    --board:#070c13; --focus:#eaf0f6;
+    --board:#070c13; --focus:#eaf0f6; --ok:#5ad19a; --no:#ff8b82;
   }
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
   --page:#0e141c; --panel:#17202b; --panel-2:#1f2a37; --ink:#eaf0f6; --muted:#a3b2c4; --line:#2c3a4a;
   --a:#4a86e8; --a-ink:#061226; --b:#f2b13a; --b-ink:#1a1405; --u:#263342; --u-split:#5f6d7e;
-  --board:#070c13; --focus:#eaf0f6;
+  --board:#070c13; --focus:#eaf0f6; --ok:#5ad19a; --no:#ff8b82;
 }
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:inherit}
@@ -41,16 +42,30 @@ h1,h2{font-family:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;margin:
 h1{font-weight:700;font-size:clamp(2rem,5vw,3.2rem)}
 h2{font-weight:700;font-size:1.6rem;margin-bottom:10px}
 p{margin:0 0 .7em}
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
-.lede{margin:.45rem 0 0;color:var(--muted);max-width:58ch;font-size:1.05rem}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.lede{margin:.45rem 0 0;color:var(--muted);max-width:62ch;font-size:1.05rem}
 
-/* buttons */
+/* shared controls */
 .btn{font:600 .95rem 'Barlow',system-ui,sans-serif;padding:9px 14px;border-radius:9px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
-.btn:hover{border-color:var(--ink)}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn:disabled{opacity:.55;cursor:default}
 .btn.small{padding:6px 10px;font-size:.88rem}
+.btn.primary{background:var(--ink);color:var(--page);border-color:var(--ink)}
 .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
 .seg button{font:600 .95rem 'Barlow',system-ui,sans-serif;border:0;background:transparent;color:var(--ink);padding:9px 14px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--page)}
+.fld{font:400 1rem 'Barlow',system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea.fld{resize:vertical;min-height:88px;line-height:1.45}
+.fld:disabled{opacity:.7}
+.note{font-size:.88rem;color:var(--muted)}
+
+/* progress */
+.prog ol{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.prog li{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 8px;font-size:.92rem;font-weight:600}
+.prog .dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--muted);display:grid;place-items:center;font-size:.74rem;color:transparent}
+.prog li.done{border-color:var(--ink)}
+.prog li.done .dot{background:var(--ink);border-color:var(--ink);color:var(--page)}
+.prog small{font-weight:500;color:var(--muted)}
 
 /* scoreboard */
 .board{background:var(--board);color:var(--board-ink);border-radius:14px;padding:18px 22px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);grid-template-areas:"a mid b";gap:20px;align-items:center}
@@ -69,7 +84,6 @@ p{margin:0 0 .7em}
 .mark{position:absolute;left:50%;top:-6px;bottom:-6px;width:3px;margin-left:-1.5px;background:#fff;border-radius:2px}
 .marklbl{position:absolute;left:50%;top:-26px;transform:translateX(-50%);font:600 .95rem 'Barlow Condensed',sans-serif;white-space:nowrap}
 .status{margin:12px 0 0;text-align:center;min-height:3em;font-size:1.02rem}
-
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 18px}
 .tools .gap{flex:1}
 
@@ -77,6 +91,7 @@ p{margin:0 0 .7em}
 .main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:20px;align-items:start}
 .col{display:flex;flex-direction:column;gap:20px;min-width:0}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.stack{margin-top:20px}
 
 /* map */
 .map{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:clamp(3px,.7vw,6px)}
@@ -125,7 +140,6 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .compare div{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:.92rem}
 .compare small{display:block;color:var(--muted);font-size:.8rem;margin-bottom:2px}
 .compare b{font:700 1.15rem 'Barlow Condensed',sans-serif}
-.note{font-size:.88rem;color:var(--muted)}
 
 /* popular vs electoral */
 .pvrow{margin-bottom:14px}
@@ -136,39 +150,74 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .pvcap{font-size:.88rem;color:var(--muted);margin-top:4px}
 .callout{border-left:5px solid var(--ink);background:var(--panel-2);border-radius:0 9px 9px 0;padding:10px 12px;font-size:.95rem}
 
-/* missions */
-.missions{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.missions li{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
-.missions .ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);display:grid;place-items:center;font-weight:700;color:transparent}
-.missions li.done{border-color:var(--ink)}
-.missions li.done .ck{background:var(--ink);border-color:var(--ink);color:var(--page)}
-.missions .t{font-weight:600}
-.missions .d{font-size:.92rem;color:var(--muted)}
+/* predict */
+.lab{display:block;font-weight:600;margin:10px 0 4px}
+.yn{border:0;margin:12px 0 4px;padding:0}
+.yn legend{font-weight:600;padding:0;margin-bottom:4px}
+.yn label{display:inline-flex;align-items:center;gap:6px;margin-right:18px;cursor:pointer}
+.yn input{width:18px;height:18px;accent-color:var(--ink)}
+#predN{max-width:140px}
+
+/* challenges */
+.missions{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.missions > li{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:start;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.missions .ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);display:grid;place-items:center;font-weight:700;color:transparent;margin-top:2px}
+.missions > li.done{border-color:var(--ink)}
+.missions > li.done .ck{background:var(--ink);border-color:var(--ink);color:var(--page)}
+.missions .t{font-weight:600;font-size:1.05rem}
+.missions .d{font-size:.95rem;color:var(--muted);margin-top:2px}
+.mbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hints{margin:10px 0 0;padding-left:1.2rem;font-size:.94rem}
+.hints li{margin:3px 0}
+.fb{margin-top:10px;padding:10px 12px;border-radius:9px;border:1.5px solid var(--line);background:var(--panel);font-size:.95rem}
+.fb.ok{border-color:var(--ok)}
+.fb.warn{border-color:var(--no)}
+.fb[hidden]{display:none}
 
 /* explainer */
-.how,.talk{margin-top:20px}
+details.how{margin-bottom:18px}
+details.how summary{cursor:pointer;font:700 1.6rem 'Barlow Condensed','Arial Narrow',sans-serif;line-height:1.1}
+details.how[open] summary{margin-bottom:12px}
 ol.steps{list-style:none;counter-reset:st;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
 ol.steps li{counter-increment:st;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 ol.steps li::before{content:counter(st);display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--page);font:700 1.05rem 'Barlow Condensed',sans-serif;margin-bottom:6px}
 ol.steps b{display:block;font-size:1.05rem;margin-bottom:2px}
 ol.steps span{font-size:.95rem;color:var(--muted)}
+
+/* quiz */
+.qq{padding:12px 0;border-top:1px solid var(--line)}
+.qq:first-of-type{border-top:0;padding-top:0}
+.qtext{font-weight:600;margin:0 0 8px}
+.opts{display:grid;gap:8px;max-width:70ch}
+.opt{font:500 .98rem 'Barlow',system-ui,sans-serif;text-align:left;padding:9px 12px;border-radius:9px;border:1.5px solid var(--line);background:var(--panel-2);color:var(--ink);cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--ink)}
+.opt:disabled{color:var(--ink);cursor:default}
+.opt.right{border-color:var(--ok);background:var(--panel)}
+.opt.right::after{content:" ✓";font-weight:700}
+.opt.wrong{border-color:var(--no);opacity:.7}
+.opt.wrong::after{content:" ✗";font-weight:700}
+.qfb{margin-top:8px;min-height:1.4em}
+.score{font-weight:600;margin-top:10px}
+
+/* reflection and results */
+.reflect label{display:block;font-weight:600;margin:12px 0 4px}
+.rcount{font-size:.85rem;color:var(--muted);margin-top:2px}
+.results .row{display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:12px;align-items:end;margin-bottom:12px}
+#sPrev{min-height:300px;font-size:.92rem;line-height:1.4}
+.rbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .talk ul{margin:0;padding-left:1.2rem;display:grid;gap:8px;max-width:78ch}
 .foot{margin:18px 2px 0;color:var(--muted);font-size:.88rem;max-width:90ch}
+.teacher{border-left:5px solid var(--b);background:var(--panel);padding:8px 12px;border-radius:0 9px 9px 0;margin-bottom:14px}
 
-@media (max-width:900px){
-  .main{grid-template-columns:1fr}
-}
+@media (max-width:900px){ .main{grid-template-columns:1fr} }
 @media (max-width:640px){
   .wrap{padding-top:14px}
   .panel{padding:12px 10px}
   .board{grid-template-columns:1fr 1fr;grid-template-areas:"a b" "mid mid";padding:14px 14px 12px;gap:14px}
-  .missions li{grid-template-columns:28px 1fr}
-  .missions li .btn{grid-column:2;justify-self:start}
   .compare{grid-template-columns:1fr}
+  .results .row{grid-template-columns:1fr}
 }
-@media (prefers-reduced-motion: reduce){
-  .fill,.sg,.tile{transition:none}
-}
+@media (prefers-reduced-motion: reduce){ .fill,.sg,.tile{transition:none} }
 </style>
 </head>
 <body>
@@ -177,10 +226,26 @@ ol.steps span{font-size:.95rem;color:var(--muted)}
   <header class="top">
     <div>
       <h1>Electoral College Lab</h1>
-      <p class="lede">Award states to a candidate and watch 538 electoral votes add up. The first to 270 wins the presidency.</p>
+      <p class="lede">Predict, explore, and test what you’ve learned. Award states to a candidate, watch 538 electoral votes add up, then finish the challenges and copy your results for your teacher.</p>
     </div>
     <button class="btn" id="theme" type="button">Switch light/dark</button>
   </header>
+
+  <div class="teacher" id="tBanner" hidden><strong>Teacher mode is on.</strong> Each challenge also has a “Show an example” button. Remove “?teacher” from the web address to get the student version.</div>
+
+  <nav class="prog" aria-label="Your progress"><ol id="prog"></ol></nav>
+
+  <details class="panel how" open>
+    <summary>Read this first: how a presidential election works</summary>
+    <ol class="steps">
+      <li><b>Seats become votes</b><span>Each state gets one elector per U.S. House seat plus two for its senators. D.C. gets three under the 23rd Amendment. That is 435 + 100 + 3 = 538.</span></li>
+      <li><b>Voters choose slates of electors</b><span>On Election Day, voters in each state pick between slates of electors who are pledged to the candidates.</span></li>
+      <li><b>Most states: winner takes all</b><span>In 48 states and D.C., the statewide winner gets every electoral vote. Maine and Nebraska give two votes to the statewide winner and one to the winner of each congressional district.</span></li>
+      <li><b>Electors vote in December</b><span>Each state’s electors meet, usually in the state capital, in mid-December and cast their ballots for president and vice president.</span></li>
+      <li><b>Congress counts on January 6</b><span>The House and Senate meet in joint session to count the electoral votes. A candidate needs 270, a majority of 538. The winner is sworn in on January 20.</span></li>
+      <li><b>No majority? The House decides</b><span>Under the 12th Amendment, the House chooses the president, with each state delegation casting one vote (26 needed). The Senate chooses the vice president.</span></li>
+    </ol>
+  </details>
 
   <section class="board" aria-label="Electoral vote tally">
     <div class="cand a">
@@ -213,7 +278,21 @@ ol.steps span{font-size:.95rem;color:var(--muted)}
 
   <div class="main">
     <div class="col">
+      <section class="panel" id="predict" aria-label="Predictions">
+        <h2>Predict first</h2>
+        <p>Before you start painting, lock in two predictions. You’ll compare them with what you find.</p>
+        <label class="lab" for="predN">About how many states would one candidate need to win to reach 270 electoral votes?</label>
+        <input id="predN" class="fld" type="number" min="1" max="51" inputmode="numeric">
+        <fieldset class="yn">
+          <legend>Can a candidate win the presidency without winning the national popular vote?</legend>
+          <label><input type="radio" name="predYN" value="yes"> Yes</label>
+          <label><input type="radio" name="predYN" value="no"> No</label>
+        </fieldset>
+        <div class="rbtns"><button class="btn small primary" type="button" id="predLock">Lock in my predictions</button><span class="note" id="predMsg" role="status"></span></div>
+      </section>
+
       <section class="panel" aria-label="Map of the states">
+        <h2>Explore the map</h2>
         <div class="map" id="map"></div>
         <div class="legend" id="legend"></div>
         <p class="hint" id="hint"></p>
@@ -221,6 +300,7 @@ ol.steps span{font-size:.95rem;color:var(--muted)}
 
       <section class="panel" aria-label="Challenges">
         <h2>Three challenges</h2>
+        <p class="note">Build your answer on the map, then press Check my work. Stuck? Hints get more specific each time, and your teacher can see how many you used.</p>
         <ul class="missions" id="missions"></ul>
       </section>
     </div>
@@ -244,25 +324,44 @@ ol.steps span{font-size:.95rem;color:var(--muted)}
     </div>
   </div>
 
-  <section class="panel how" aria-label="How the Electoral College works">
-    <h2>How a presidential election actually works</h2>
-    <ol class="steps">
-      <li><b>Seats become votes</b><span>Each state gets one elector per U.S. House seat plus two for its senators. D.C. gets three under the 23rd Amendment. That is 435 + 100 + 3 = 538.</span></li>
-      <li><b>Voters choose slates of electors</b><span>On Election Day, voters in each state pick between slates of electors who are pledged to the candidates.</span></li>
-      <li><b>Most states: winner takes all</b><span>In 48 states and D.C., the statewide winner gets every electoral vote. Maine and Nebraska give two votes to the statewide winner and one to the winner of each congressional district.</span></li>
-      <li><b>Electors vote in December</b><span>Each state’s electors meet, usually in the state capital, in mid-December and cast their ballots for president and vice president.</span></li>
-      <li><b>Congress counts on January 6</b><span>The House and Senate meet in joint session to count the electoral votes. A candidate needs 270, a majority of 538. The winner is sworn in on January 20.</span></li>
-      <li><b>No majority? The House decides</b><span>Under the 12th Amendment, the House chooses the president, with each state delegation casting one vote (26 needed). The Senate chooses the vice president.</span></li>
-    </ol>
+  <section class="panel stack" aria-label="Knowledge check">
+    <h2>Check your understanding</h2>
+    <p class="note">Pick an answer. A wrong answer gets a hint, and you can try again. Your first try is what gets counted as “first try.”</p>
+    <div id="quiz"></div>
+    <p class="score" id="quizScore" role="status"></p>
   </section>
 
-  <section class="panel talk" aria-label="Discussion questions">
-    <h2>Questions worth arguing about</h2>
+  <section class="panel stack reflect" aria-label="Reflection">
+    <h2>Explain it in your own words</h2>
+    <label for="refl0">1. How can a candidate win the presidency while losing the national popular vote? Use what you saw on the map.</label>
+    <textarea id="refl0" class="fld" maxlength="800" placeholder="Write two or three sentences."></textarea>
+    <div class="rcount" id="rc0"></div>
+    <label for="refl1">2. Pick one reform idea (proportional awarding, the Maine and Nebraska district method, a national popular vote, or keeping the current system). What would it change, and what is one tradeoff?</label>
+    <textarea id="refl1" class="fld" maxlength="800" placeholder="Write two or three sentences."></textarea>
+    <div class="rcount" id="rc1"></div>
+  </section>
+
+  <section class="panel stack results" aria-label="Your results">
+    <h2>Copy your results</h2>
+    <p class="note">Type your name, press Copy results, and paste the text into your Canvas assignment. Your progress is saved in this browser on this device only.</p>
+    <div class="row">
+      <div><label class="lab" for="sName" style="margin-top:0">Your name</label><input id="sName" class="fld" type="text" maxlength="60" autocomplete="name"></div>
+    </div>
+    <textarea id="sPrev" class="fld" readonly aria-label="Preview of your results"></textarea>
+    <div class="rbtns">
+      <button class="btn primary" type="button" id="bCopy">Copy results</button>
+      <button class="btn" type="button" id="bReset">Start over</button>
+      <span class="note" id="copyMsg" role="status"></span>
+    </div>
+  </section>
+
+  <section class="panel stack talk" aria-label="Optional discussion questions">
+    <h2>Go further (optional)</h2>
     <ul>
-      <li>A candidate can win the most votes nationwide and still lose the presidency. By the usual count it has happened five times (1824, 1876, 1888, 2000, 2016). Use challenge two to build one. Is that a flaw, or a natural result of a federal system?</li>
+      <li>By the usual count, a candidate has won the presidency while losing the national popular vote five times (1824, 1876, 1888, 2000, 2016). Is that a flaw, or a natural result of a federal system?</li>
       <li>In a winner-take-all state, extra votes for the winner and all votes for the loser add no electoral votes. How might that shape where campaigns spend their time and money?</li>
       <li>Every state has at least three electoral votes because of the two Senate seats. Who gains from that rule, and who loses?</li>
-      <li>Reform ideas include awarding votes proportionally, copying Maine and Nebraska’s district method, the National Popular Vote Interstate Compact, a direct popular vote, or keeping the system as is. What does each one trade away?</li>
+      <li>The National Popular Vote Interstate Compact would change how states award electors without amending the Constitution. What questions would you want answered before deciding whether it’s a good idea?</li>
     </ul>
   </section>
 
@@ -278,6 +377,7 @@ var clamp = function(x,a,b){ return Math.min(b,Math.max(a,x)); };
 var rnd = function(a,b){ return a + Math.random()*(b-a); };
 var randn = function(){ var u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
 var r1 = function(x){ x = Math.round(x*10)/10; return x===50 ? 50.1 : x; };
+var TEACHER = /[?&]teacher(=|&|$)/.test(window.location ? window.location.search : '');
 
 // [abbr, name, electoral votes, column, row] on an 11 x 8 tile grid
 var DATA = [
@@ -304,14 +404,11 @@ var rows = [];
 // share = percent of the state's vote won by candidate A
 var win = function(v){ return v==null ? null : (v>50 ? 'A' : (v<50 ? 'B' : null)); };
 var weight = function(s){ return Math.max(1, s.ev-2); };
+var other = function(w){ return w==='A' ? 'B' : 'A'; };
 
 function evFor(s){
   var r = {A:0,B:0,U:0};
-  if(!s.dist){
-    var w = win(s.share);
-    r[w||'U'] += s.ev;
-    return r;
-  }
+  if(!s.dist){ r[win(s.share)||'U'] += s.ev; return r; }
   r[win(s.share)||'U'] += 2;
   s.dist.forEach(function(d){ r[win(d)||'U'] += 1; });
   return r;
@@ -327,15 +424,52 @@ function popular(){
   S.forEach(function(s){ if(s.share==null) return; var w=weight(s); wa+=w*s.share; wt+=w; n++; });
   return wt ? { a: wa/wt, n:n } : null;
 }
+function isComplete(){ return S.every(function(s){ return evFor(s).U===0; }); }
+function byEvDesc(a,b){ return b.ev-a.ev; }
 
-// Fewest jurisdictions whose electoral votes reach 270
+// Fewest jurisdictions whose electoral votes reach 270 (kept internal until a student earns it)
 var minN = (function(){
-  var sorted = S.slice().sort(function(a,b){ return b.ev-a.ev; });
-  var sum=0, n=0;
+  var sorted = S.slice().sort(byEvDesc), sum=0, n=0;
   for(var i=0;i<sorted.length;i++){ sum+=sorted[i].ev; n++; if(sum>=270) break; }
   return { n:n, sum:sum };
 })();
-var topSet = function(){ return S.slice().sort(function(a,b){ return b.ev-a.ev; }).slice(0,minN.n); };
+var topSet = function(){ return S.slice().sort(byEvDesc).slice(0,minN.n); };
+
+/* ---------- saved progress ---------- */
+var KEY = 'electoral-college-lab-v1';
+var P = {
+  name:'', copied:false,
+  pred:{ n:'', yn:'', locked:false },
+  done:[null,null,null], hints:[0,0,0], checks:[0,0,0],
+  quiz:{ solved:[false,false,false,false,false], first:[null,null,null,null,null] },
+  reflect:['','']
+};
+function loadP(){
+  try{
+    var raw = window.localStorage.getItem(KEY);
+    if(!raw) return;
+    var o = JSON.parse(raw), i;
+    if(!o || typeof o!=='object') return;
+    if(typeof o.name==='string') P.name = o.name.slice(0,60);
+    P.copied = !!o.copied;
+    if(o.pred && typeof o.pred==='object'){
+      P.pred.n = String(o.pred.n||'').slice(0,4);
+      P.pred.yn = (o.pred.yn==='yes' || o.pred.yn==='no') ? o.pred.yn : '';
+      P.pred.locked = !!o.pred.locked;
+    }
+    if(Array.isArray(o.done)) for(i=0;i<3;i++){ var d=o.done[i]; P.done[i] = (d && typeof d.line==='string') ? { line:d.line.slice(0,600) } : null; }
+    ['hints','checks'].forEach(function(k){
+      if(Array.isArray(o[k])) for(var j=0;j<3;j++){ var n=parseInt(o[k][j],10); P[k][j] = isNaN(n) ? 0 : clamp(n,0,9999); }
+    });
+    if(o.quiz) for(i=0;i<5;i++){
+      P.quiz.solved[i] = !!(o.quiz.solved && o.quiz.solved[i]);
+      var f = o.quiz.first && o.quiz.first[i];
+      P.quiz.first[i] = (f===true || f===false) ? f : null;
+    }
+    if(Array.isArray(o.reflect)) for(i=0;i<2;i++) P.reflect[i] = String(o.reflect[i]||'').slice(0,800);
+  }catch(e){}
+}
+function saveP(){ try{ window.localStorage.setItem(KEY, JSON.stringify(P)); }catch(e){} }
 
 /* ---------- build the map ---------- */
 var mapEl = $('map');
@@ -393,8 +527,6 @@ function onTile(s){
 }
 
 /* ---------- scoreboard ---------- */
-function isComplete(){ return S.every(function(s){ return evFor(s).U===0; }); }
-
 function statusText(t, complete){
   if(t.A + t.B === 0) return 'Click a state to award its electoral votes. The first candidate to 270 wins.';
   var W = t.A>=270 ? 'A' : (t.B>=270 ? 'B' : null);
@@ -405,7 +537,6 @@ function statusText(t, complete){
   if(complete) return t.A+'–'+t.B+' tie. Nobody has a majority, so the House of Representatives chooses the president (one vote per state delegation) and the Senate chooses the vice president.';
   return names.A+' needs '+(270-t.A)+' more. '+names.B+' needs '+(270-t.B)+' more. '+t.U+' electoral votes are still undecided.';
 }
-
 function updateBoard(t, complete){
   $('evA').textContent = t.A;
   $('evB').textContent = t.B;
@@ -414,7 +545,6 @@ function updateBoard(t, complete){
   $('status').textContent = statusText(t, complete);
 }
 
-/* ---------- legend ---------- */
 function updateLegend(){
   $('legend').innerHTML =
     '<span class="k"><i class="sw a"></i>'+esc(names.A)+' wins</span>'+
@@ -490,7 +620,7 @@ function updateInspector(){
     } else if(!w){
       html = '<p>Dead heat at 50–50. Real states have recount rules for margins this close.</p>';
     } else {
-      var l = (w==='A') ? 'B' : 'A';
+      var l = other(w);
       var ws = (w==='A') ? s.share : 100-s.share;
       var ls = 100-ws;
       var pa = s.ev*s.share/100, pb = s.ev-pa;
@@ -516,7 +646,6 @@ function barHTML(label, segs, caption){
   }).join('');
   return '<div class="pvrow"><div class="pvlabel">'+label+'</div><div class="dual">'+inner+'</div><div class="pvcap">'+caption+'</div></div>';
 }
-
 function updatePV(t, complete){
   var pv = popular(), html = '';
   if(pv){
@@ -529,78 +658,336 @@ function updatePV(t, complete){
   html += barHTML('Electoral vote',
     [{c:'a',w:t.A/538*100,t:String(t.A)},{c:'u',w:t.U/538*100,t:''},{c:'b',w:t.B/538*100,t:String(t.B)}],
     esc(names.A)+' '+t.A+' · '+esc(names.B)+' '+t.B+(t.U ? ' · undecided '+t.U : ''));
-
   var ecW = t.A>=270 ? 'A' : (t.B>=270 ? 'B' : null);
   if(complete && pv){
     var pvW = pv.a>50 ? 'A' : (pv.a<50 ? 'B' : null);
     if(!ecW){
       html += '<div class="callout"><strong>Tied at 269–269.</strong> No majority, so the House decides.</div>';
     } else if(pvW && pvW!==ecW){
-      html += '<div class="callout"><strong>Split decision.</strong> '+esc(names[pvW])+' leads the modeled national popular vote, but '+esc(names[ecW])+' wins the Electoral College. By the usual count this has happened five times (1824, 1876, 1888, 2000, 2016).</div>';
+      html += '<div class="callout"><strong>Split decision.</strong> '+esc(names[pvW])+' leads the modeled national popular vote, but '+esc(names[ecW])+' wins the Electoral College.</div>';
     } else if(pvW){
-      html += '<div class="callout">Both measures agree: '+esc(names[ecW])+' leads the popular vote and wins the Electoral College. That is the usual outcome.</div>';
+      html += '<div class="callout">Both measures agree: '+esc(names[ecW])+' leads the popular vote and wins the Electoral College.</div>';
     }
   }
   $('pvBody').innerHTML = html;
 }
 
-/* ---------- challenges ---------- */
+/* ---------- challenge checks (feedback, never the answer) ---------- */
+function check1(){
+  var t = totals(), W = t.A>=270 ? 'A' : (t.B>=270 ? 'B' : null);
+  if(!W){
+    var lead = t.A>=t.B ? 'A' : 'B';
+    return { done:false, msg:'Not yet. Nobody has 270. '+names[lead]+' leads with '+t[lead]+', which is '+(270-t[lead])+' short.' };
+  }
+  var wins = S.filter(function(s){ return win(s.share)===W; }).sort(byEvDesc);
+  var k = wins.length;
+  if(k<=minN.n){
+    var cmp = (P.pred.locked && P.pred.n) ? ' You predicted '+P.pred.n+' states; you used '+k+'.' : '';
+    var extra = k<minN.n ? ' That’s fewer than a pure state-by-state map allows, so Maine or Nebraska district votes helped.' : '';
+    return {
+      done:true,
+      msg:names[W]+' reached 270 with '+k+' statewide wins. The fewest whole states that can get there is '+minN.n+' (the '+minN.n+' largest).'+extra+cmp+
+          ' Takeaway: electoral votes follow population, so a handful of big states add up fast. But a candidate would have to win every one of them.',
+      line:names[W]+' reached 270 with '+k+' statewide wins ('+wins.map(function(s){ return s.ab; }).join(', ')+')'
+    };
+  }
+  var d = k-minN.n;
+  var warmth = d<=1 ? 'Very close.' : (d<=3 ? 'Getting close.' : 'Not there yet.');
+  return { done:false, msg:warmth+' '+names[W]+' reached 270, but by winning '+k+' states, and a smaller group of states can do it. Compare the electoral votes of the states you won. Which ones add the least?' };
+}
+
+function check2(){
+  var t = totals(), pv = popular();
+  var und = S.filter(function(s){ return evFor(s).U>0; }).length;
+  if(und>0) return { done:false, msg:'Fill in every state first. '+und+' still have undecided electoral votes, and the popular vote needs all 51.' };
+  var W = t.A>=270 ? 'A' : (t.B>=270 ? 'B' : null);
+  if(!W) return { done:false, msg:'That map ends 269–269, so nobody wins the Electoral College. You need one candidate at 270 or more.' };
+  var o = other(W);
+  var pvW = pv.a>50 ? 'A' : (pv.a<50 ? 'B' : null);
+  var shareW = (W==='A') ? pv.a : 100-pv.a;
+  if(pvW && pvW!==W){
+    var cmp = '';
+    if(P.pred.locked && P.pred.yn==='yes') cmp = ' You predicted this was possible, and you just did it.';
+    if(P.pred.locked && P.pred.yn==='no') cmp = ' You predicted this wasn’t possible, but the map you just built shows it is.';
+    return {
+      done:true,
+      msg:names[W]+' wins the presidency with '+t[W]+' electoral votes while '+names[o]+' leads the modeled popular vote, '+(100-shareW).toFixed(1)+'% to '+shareW.toFixed(1)+'%.'+cmp+
+          ' Takeaway: in winner-take-all states, a narrow win earns every electoral vote while votes piled up in lopsided states add nothing.',
+      line:names[W]+' won '+t[W]+'–'+t[o]+' in electoral votes while '+names[o]+' led the modeled popular vote '+(100-shareW).toFixed(1)+'% to '+shareW.toFixed(1)+'%'
+    };
+  }
+  var wonW=0, wonT=0, lostW=0, lostT=0;
+  S.forEach(function(s){
+    var w = weight(s), x = (W==='A') ? s.share : 100-s.share;
+    if(win(s.share)===W){ wonW += w*x; wonT += w; } else { lostW += w*x; lostT += w; }
+  });
+  var msg = names[W]+' wins the Electoral College, but also '+(pvW ? 'leads' : 'ties')+' the modeled popular vote ('+shareW.toFixed(1)+'%), so the two measures agree. ';
+  msg += 'In the states '+names[W]+' won, they averaged '+(wonW/wonT).toFixed(1)+'% of the vote';
+  msg += lostT ? '; in the states they lost, '+(lostW/lostT).toFixed(1)+'%. ' : ' (they won every state). ';
+  msg += 'Votes beyond 50% in a winner-take-all state add no electoral votes. Where could '+names[W]+' win by less, and where could '+names[o]+' win by more?';
+  return { done:false, msg:msg };
+}
+
+function check3(){
+  var t = totals();
+  if(t.A===269 && t.B===269){
+    return {
+      done:true,
+      msg:'Tie at 269–269. Nobody has a majority, so the House chooses the president (one vote per state delegation, 26 needed) and the Senate chooses the vice president. Takeaway: 538 is an even number and 270 is the majority, so an exact split leaves everyone short.',
+      line:'Tied 269–269'
+    };
+  }
+  if(t.U>0) return { done:false, msg:'Not yet: '+t.U+' electoral votes are still undecided. Right now it’s '+names.A+' '+t.A+', '+names.B+' '+t.B+'. A tie needs exactly 269 for each, so every state has to be decided.' };
+  var lead = t.A>t.B ? 'A' : 'B';
+  var over = t[lead]-269;
+  return { done:false, msg:'Not yet: '+names.A+' '+t.A+', '+names.B+' '+t.B+'. '+names[lead]+' is '+over+' electoral vote'+(over>1?'s':'')+' above 269. When a state changes sides, both totals move by that state’s electoral votes. What size of change closes the gap?' };
+}
+
 var missionDefs = [
-  { title:'Win with the fewest states', btn:'Show me', run:function(){ fewest(); } },
-  { title:'Lose the popular vote, win the presidency', btn:'Show me', run:function(){ splitMap(); } },
-  { title:'Force a 269–269 tie', btn:'Show me', run:function(){ tie(); } }
+  { title:'Win with the fewest states', short:'fewest states', check:check1, example:function(){ fewest(); },
+    prompt:'Reach 270 electoral votes while winning as few states as you can.',
+    hints:[
+      'Electoral votes follow population. Which states carry the most?',
+      'Rather than painting many small states, start with the biggest ones and keep adding until you cross 270.',
+      'Watch the bar as you add states one at a time, biggest first. You should need about a dozen, which is fewer than most people guess.'
+    ] },
+  { title:'Lose the popular vote, win the presidency', short:'split decision', check:check2, example:function(){ splitMap(); },
+    prompt:'Fill in all 51 states so one candidate wins the Electoral College while the other leads the popular vote. Use the vote-share sliders, not just clicks.',
+    hints:[
+      'You need two different kinds of margins: narrow wins in some places and huge losses in others.',
+      'In a winner-take-all state, winning by 0.1 points earns the same electoral votes as winning by 30. Where would you rather run up the score?',
+      'Try giving one candidate narrow wins in the largest states and lopsided losses everywhere else. Then check the popular vote bar.'
+    ] },
+  { title:'Force a 269–269 tie', short:'tie', check:check3, example:function(){ tie(); },
+    prompt:'Decide every state so both candidates finish with exactly 269 electoral votes.',
+    hints:[
+      'The total is always 538. If one candidate has 269, what must the other have?',
+      'Start with any complete map, then look for a flip. What happens to both totals when one state changes sides?',
+      'Flipping a state moves its electoral votes from one candidate to the other. Look at how far the leader is above 269 and find a state, or two, that match.'
+    ] }
 ];
+
 var mList = $('missions');
-missionDefs.forEach(function(m){
+missionDefs.forEach(function(m, mi){
   var li = document.createElement('li');
-  li.innerHTML = '<span class="ck" aria-hidden="true">✓</span><div><div class="t"></div><div class="d"></div></div><button class="btn small" type="button"></button>';
+  li.innerHTML =
+    '<span class="ck" aria-hidden="true">✓</span>'+
+    '<div class="mbody"><div class="t"></div><div class="d"></div>'+
+    '<div class="mbtns"><button type="button" class="btn small primary chk">Check my work</button><button type="button" class="btn small hnt">Need a hint</button></div>'+
+    '<ol class="hints"></ol><div class="fb" role="status" aria-live="polite" hidden></div></div>';
   li.querySelector('.t').textContent = m.title;
-  var b = li.querySelector('button');
-  b.textContent = m.btn;
-  b.addEventListener('click', function(){ m.run(); buildInspector(); renderAll(); });
-  m.li = li;
+  li.querySelector('.d').textContent = m.prompt;
+  m.li = li; m.fb = li.querySelector('.fb'); m.hl = li.querySelector('.hints'); m.hb = li.querySelector('.hnt');
+
+  li.querySelector('.chk').addEventListener('click', function(){
+    var r = m.check();
+    P.checks[mi]++;
+    var wasDone = !!P.done[mi];
+    if(r.done && !wasDone) P.done[mi] = { line:r.line };
+    m.fb.hidden = false;
+    m.fb.className = 'fb ' + (r.done ? 'ok' : 'warn');
+    m.fb.textContent = (r.done ? '✓ ' : '') + r.msg;
+    saveP(); refreshProgress();
+  });
+  m.hb.addEventListener('click', function(){
+    if(P.hints[mi] < 3){ P.hints[mi]++; saveP(); renderHints(mi); refreshProgress(); }
+  });
+  if(TEACHER){
+    var ex = document.createElement('button');
+    ex.type = 'button'; ex.className = 'btn small'; ex.textContent = 'Show an example (teacher)';
+    ex.addEventListener('click', function(){ m.example(); buildInspector(); renderAll(); });
+    li.querySelector('.mbtns').appendChild(ex);
+  }
   mList.appendChild(li);
 });
 
-function updateMissions(t, complete){
-  var W = t.A>=270 ? 'A' : (t.B>=270 ? 'B' : null);
-  var k = W ? S.filter(function(s){ return win(s.share)===W; }).length : 0;
-  var pv = popular();
-  var pvW = pv ? (pv.a>50 ? 'A' : (pv.a<50 ? 'B' : null)) : null;
-  var split = !!(complete && W && pvW && pvW!==W);
-
-  var res = [];
-  // 1: fewest states
-  if(W){
-    var txt = names[W]+' reached 270 with '+k+' statewide wins. ';
-    if(k>minN.n) txt += 'Can you do it with '+minN.n+' or fewer?';
-    else if(k===minN.n) txt += 'That matches the fewest a state-by-state map needs.';
-    else txt += 'Fewer than a state-by-state map needs, so district votes helped.';
-    res.push({ done:k<=minN.n, text:txt });
-  } else {
-    res.push({ done:false, text:'Reach 270 using as few statewide wins as you can. The '+minN.n+' largest states already hold '+minN.sum+'.' });
+function renderHints(mi){
+  var m = missionDefs[mi], n = Math.min(3, P.hints[mi]);
+  m.hl.innerHTML = '';
+  for(var i=0;i<n;i++){
+    var h = document.createElement('li');
+    h.textContent = m.hints[i];
+    m.hl.appendChild(h);
   }
-  // 2: split decision
-  if(split){
-    res.push({ done:true, text:names[W]+' wins the presidency while '+names[W==='A'?'B':'A']+' leads the modeled popular vote.' });
-  } else if(complete && W){
-    res.push({ done:false, text:'The map is complete, but the popular vote winner also wins. Try winning big states narrowly and losing the rest by a lot.' });
-  } else {
-    res.push({ done:false, text:'Fill in all 51 and compare the two bars. Narrow wins in big states are the key.' });
-  }
-  // 3: tie
-  if(t.A===269 && t.B===269) res.push({ done:true, text:'Tied. No majority, so the House picks the president.' });
-  else res.push({ done:false, text:'Now '+t.A+'–'+t.B+'. The total is always 538, so a tie means exactly 269 each.' });
+  m.hb.textContent = n===0 ? 'Need a hint' : (n<3 ? 'Another hint ('+n+' of 3 used)' : 'All 3 hints shown');
+  m.hb.disabled = (n>=3);
+}
 
-  missionDefs.forEach(function(m,i){
-    m.li.classList.toggle('done', res[i].done);
-    m.li.querySelector('.d').textContent = res[i].text;
+/* ---------- predictions ---------- */
+function initPredict(){
+  var n = $('predN'), radios = document.getElementsByName('predYN');
+  n.value = P.pred.n;
+  for(var i=0;i<radios.length;i++){ radios[i].checked = (radios[i].value===P.pred.yn); }
+  var lock = function(isLocked){
+    n.disabled = isLocked;
+    for(var j=0;j<radios.length;j++) radios[j].disabled = isLocked;
+    $('predLock').disabled = isLocked;
+    $('predMsg').textContent = isLocked ? 'Locked in. You’ll see how they compare after each challenge.' : '';
+  };
+  lock(P.pred.locked);
+  $('predLock').addEventListener('click', function(){
+    var v = parseInt(n.value,10), yn = '';
+    for(var k=0;k<radios.length;k++){ if(radios[k].checked) yn = radios[k].value; }
+    if(isNaN(v) || v<1 || v>51 || !yn){ $('predMsg').textContent = 'Answer both questions first (a number from 1 to 51, and yes or no).'; return; }
+    P.pred = { n:String(v), yn:yn, locked:true };
+    lock(true); saveP(); refreshProgress();
+  });
+}
+
+/* ---------- knowledge check ---------- */
+var QUIZ = [
+  { q:'Wyoming has one U.S. House seat but three electoral votes. Why?',
+    opts:['One for its House seat plus one for each of its two senators','One for every 200,000 residents','A fixed bonus the Census gives to small states','One for each of its counties'],
+    correct:0, hint:'Look at step 1 in the explainer: what two things add up to a state’s electoral votes?',
+    why:'A state’s electoral votes equal its House seats plus its two senators, so every state has at least three.' },
+  { q:'How many electoral votes does a candidate need to win the presidency?',
+    opts:['270, a majority of 538','269, half of 538','300','538, all of them'],
+    correct:0, hint:'The candidate needs more than half of all 538 electoral votes.',
+    why:'A majority of 538 is 270. Exactly half, 269, isn’t enough.' },
+  { q:'A candidate wins a winner-take-all state with 50.1% of the vote. How many of that state’s electoral votes do they get?',
+    opts:['Only about half of them','All of them','Only the two that match its senators','Just 50.1% of them, rounded'],
+    correct:1, hint:'Think about what “winner-take-all” means, and check the state panel on the map.',
+    why:'In 48 states and D.C., the statewide winner gets every electoral vote, whether they win by 0.1 points or by 30.' },
+  { q:'Which two states can divide their electoral votes between candidates?',
+    opts:['Vermont and New Hampshire','Maine and Nebraska','California and Texas','Alaska and Hawaii'],
+    correct:1, hint:'Click states on the map. Two of them show a split color when their districts differ.',
+    why:'Maine and Nebraska give two votes to the statewide winner and one to the winner of each congressional district.' },
+  { q:'If no candidate reaches 270, who chooses the president?',
+    opts:['The Senate, one vote per senator','The Supreme Court','The House of Representatives, one vote per state delegation','A new national election is held'],
+    correct:2, hint:'Look at step 6 in the explainer. The Senate does have a role, but for a different office.',
+    why:'Under the 12th Amendment the House picks the president, with each state delegation casting one vote. The Senate picks the vice president.' }
+];
+
+function updateQuizScore(){
+  var solved = P.quiz.solved.filter(Boolean).length;
+  var first = P.quiz.first.filter(function(x){ return x===true; }).length;
+  $('quizScore').textContent = 'Solved '+solved+' of '+QUIZ.length+' · right on the first try: '+first;
+}
+function markSolved(qi, opts, fb){
+  Array.prototype.forEach.call(opts.children, function(b){
+    b.disabled = true;
+    if(parseInt(b.getAttribute('data-oi'),10)===QUIZ[qi].correct) b.classList.add('right');
+  });
+  fb.textContent = 'Correct. ' + QUIZ[qi].why;
+}
+function answer(qi, oi, b, opts, fb){
+  if(P.quiz.solved[qi]) return;
+  var q = QUIZ[qi], ok = (oi===q.correct);
+  if(P.quiz.first[qi]===null) P.quiz.first[qi] = ok;
+  if(ok){ P.quiz.solved[qi] = true; markSolved(qi, opts, fb); }
+  else { b.classList.add('wrong'); b.disabled = true; fb.textContent = 'Not quite. ' + q.hint + ' Try another answer.'; }
+  saveP(); updateQuizScore(); refreshProgress();
+}
+function buildQuiz(){
+  var box = $('quiz');
+  box.innerHTML = '';
+  QUIZ.forEach(function(q, qi){
+    var wrap = document.createElement('div'); wrap.className = 'qq';
+    var p = document.createElement('p'); p.className = 'qtext'; p.textContent = (qi+1)+'. '+q.q;
+    var opts = document.createElement('div'); opts.className = 'opts';
+    var fb = document.createElement('div'); fb.className = 'qfb note'; fb.setAttribute('aria-live','polite');
+    q.opts.map(function(_,i){ return i; }).sort(function(){ return Math.random()-.5; }).forEach(function(oi){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'opt'; b.textContent = q.opts[oi];
+      b.setAttribute('data-oi', String(oi));
+      b.addEventListener('click', function(){ answer(qi, oi, b, opts, fb); });
+      opts.appendChild(b);
+    });
+    wrap.appendChild(p); wrap.appendChild(opts); wrap.appendChild(fb);
+    box.appendChild(wrap);
+    if(P.quiz.solved[qi]) markSolved(qi, opts, fb);
+  });
+  updateQuizScore();
+}
+
+/* ---------- reflection, summary, progress ---------- */
+function initReflect(){
+  [0,1].forEach(function(i){
+    var ta = $('refl'+i), rc = $('rc'+i);
+    ta.value = P.reflect[i];
+    var upd = function(){ var n = ta.value.trim().length; rc.textContent = n+' characters'+(n<40 ? ' · aim for two or three sentences' : ''); };
+    upd();
+    ta.addEventListener('input', function(){ P.reflect[i] = ta.value; upd(); saveP(); refreshProgress(); });
+  });
+}
+
+function summaryText(){
+  var solved = P.quiz.solved.filter(Boolean).length;
+  var first = P.quiz.first.filter(function(x){ return x===true; }).length;
+  var L = [];
+  L.push('Electoral College Lab: my results');
+  L.push('Name: ' + (P.name.trim() || '(not entered)'));
+  L.push('Date: ' + new Date().toLocaleDateString());
+  L.push('');
+  L.push('Predictions: ' + (P.pred.locked
+    ? P.pred.n+' states needed for 270; winning without the popular vote is '+(P.pred.yn==='yes' ? 'possible' : 'not possible')
+    : 'not locked in'));
+  L.push('');
+  missionDefs.forEach(function(m, i){
+    L.push('Challenge '+(i+1)+' ('+m.short+'): '+(P.done[i] ? P.done[i].line : 'not completed yet')+' | checks: '+P.checks[i]+', hints used: '+P.hints[i]);
+  });
+  L.push('');
+  L.push('Knowledge check: '+solved+' of '+QUIZ.length+' solved, '+first+' right on the first try');
+  L.push('');
+  L.push('Reflection 1: ' + (P.reflect[0].trim() || '(blank)'));
+  L.push('Reflection 2: ' + (P.reflect[1].trim() || '(blank)'));
+  return L.join('\n');
+}
+
+function refreshProgress(){
+  var doneC = P.done.filter(Boolean).length;
+  var solved = P.quiz.solved.filter(Boolean).length;
+  var refl = P.reflect.filter(function(r){ return r.trim().length>=40; }).length;
+  var items = [
+    ['Predict', P.pred.locked ? 'locked in' : 'not yet', P.pred.locked],
+    ['Challenges', doneC+' of 3', doneC===3],
+    ['Knowledge check', solved+' of '+QUIZ.length, solved===QUIZ.length],
+    ['Reflect', refl+' of 2', refl===2],
+    ['Copy results', P.copied ? 'copied' : 'not yet', P.copied]
+  ];
+  $('prog').innerHTML = items.map(function(it){
+    return '<li class="'+(it[2] ? 'done' : '')+'"><span class="dot" aria-hidden="true">✓</span><span>'+it[0]+' <small>'+it[1]+'</small></span></li>';
+  }).join('');
+  missionDefs.forEach(function(m, i){ m.li.classList.toggle('done', !!P.done[i]); });
+  $('sPrev').value = summaryText();
+}
+
+function initResults(){
+  $('sName').value = P.name;
+  $('sName').addEventListener('input', function(){ P.name = $('sName').value; saveP(); refreshProgress(); });
+  $('bCopy').addEventListener('click', function(){
+    var ta = $('sPrev');
+    ta.value = summaryText();
+    var finish = function(ok){
+      if(ok){ P.copied = true; saveP(); refreshProgress(); }
+      $('copyMsg').textContent = ok ? 'Copied. Paste it into your Canvas assignment.' : 'Copying was blocked. Click in the box, select all, and copy it yourself (Ctrl+C, or Cmd+C on a Mac).';
+    };
+    var fallback = function(){
+      var ok = false;
+      try{ ta.focus(); ta.select(); ok = document.execCommand('copy'); }catch(e){}
+      finish(ok);
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(ta.value).then(function(){ finish(true); }, fallback);
+    } else { fallback(); }
+  });
+  var armed = false, timer = null;
+  $('bReset').addEventListener('click', function(){
+    var b = $('bReset');
+    if(!armed){
+      armed = true;
+      b.textContent = 'Click again to erase all my progress';
+      timer = setTimeout(function(){ armed = false; b.textContent = 'Start over'; }, 4000);
+      return;
+    }
+    clearTimeout(timer); armed = false;
+    try{ window.localStorage.removeItem(KEY); }catch(e){}
+    window.location.reload();
   });
 }
 
 /* ---------- scenarios ---------- */
 function clearAll(){ S.forEach(function(s){ setAll(s,null); }); }
-
 function randomElection(){
   var swing = rnd(-3,3);
   S.forEach(function(s){
@@ -609,6 +996,7 @@ function randomElection(){
     if(s.dist) s.dist = s.dist.map(function(){ return r1(clamp(base+randn()*5, 25, 78)); });
   });
 }
+// Examples below are only reachable in teacher mode (?teacher in the address).
 function fewest(){
   var top = topSet();
   S.forEach(function(s){ setAll(s, top.indexOf(s)>=0 ? r1(rnd(51,62)) : r1(rnd(38,49))); });
@@ -636,39 +1024,49 @@ function tie(){
   S.forEach(function(s){ setAll(s, pick.indexOf(s)>=0 ? r1(rnd(51,64)) : r1(rnd(36,49))); });
 }
 
-/* ---------- render ---------- */
+/* ---------- render and controls ---------- */
 function renderAll(){
   S.forEach(paintTile);
   var t = totals(), complete = isComplete();
   updateBoard(t, complete);
   updateLegend();
   updatePV(t, complete);
-  updateMissions(t, complete);
   updateInspector();
 }
-
-/* ---------- controls ---------- */
 function setMode(m){
   mode = m;
   $('modePaint').setAttribute('aria-pressed', String(m==='paint'));
   $('modeInspect').setAttribute('aria-pressed', String(m==='inspect'));
   updateLegend();
 }
-$('modePaint').addEventListener('click', function(){ setMode('paint'); });
-$('modeInspect').addEventListener('click', function(){ setMode('inspect'); });
-$('bClear').addEventListener('click', function(){ clearAll(); renderAll(); });
-$('bRandom').addEventListener('click', function(){ randomElection(); renderAll(); });
-$('iReset').addEventListener('click', function(){ setAll(selected,null); renderAll(); });
-$('nameA').addEventListener('input', function(){ names.A = $('nameA').value.trim() || 'Candidate A'; renderAll(); });
-$('nameB').addEventListener('input', function(){ names.B = $('nameB').value.trim() || 'Candidate B'; renderAll(); });
-$('theme').addEventListener('click', function(){
-  var root = document.documentElement;
-  var cur = root.getAttribute('data-theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  root.setAttribute('data-theme', cur==='dark' ? 'light' : 'dark');
-});
-
-buildInspector();
-renderAll();
+function init(){
+  loadP();
+  $('modePaint').addEventListener('click', function(){ setMode('paint'); });
+  $('modeInspect').addEventListener('click', function(){ setMode('inspect'); });
+  $('bClear').addEventListener('click', function(){ clearAll(); renderAll(); });
+  $('bRandom').addEventListener('click', function(){ randomElection(); renderAll(); });
+  $('iReset').addEventListener('click', function(){ setAll(selected,null); renderAll(); });
+  $('nameA').addEventListener('input', function(){ names.A = $('nameA').value.trim() || 'Candidate A'; renderAll(); });
+  $('nameB').addEventListener('input', function(){ names.B = $('nameB').value.trim() || 'Candidate B'; renderAll(); });
+  $('theme').addEventListener('click', function(){
+    var root = document.documentElement;
+    var cur = root.getAttribute('data-theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    root.setAttribute('data-theme', cur==='dark' ? 'light' : 'dark');
+  });
+  if(TEACHER) $('tBanner').hidden = false;
+  initPredict();
+  buildQuiz();
+  initReflect();
+  initResults();
+  missionDefs.forEach(function(m, i){
+    renderHints(i);
+    if(P.done[i]){ m.fb.hidden = false; m.fb.className = 'fb ok'; m.fb.textContent = '✓ Completed earlier: ' + P.done[i].line; }
+  });
+  buildInspector();
+  renderAll();
+  refreshProgress();
+}
+init();
 })();
 </script>
 </body>
