@@ -174,6 +174,21 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .fb.warn{border-color:var(--no)}
 .fb[hidden]{display:none}
 
+/* instructions */
+details.guide{margin-bottom:14px}
+details.guide summary{cursor:pointer;font:700 1.6rem 'Barlow Condensed','Arial Narrow',sans-serif;line-height:1.1}
+details.guide[open] summary{margin-bottom:6px}
+details.guide h3{font:700 1.25rem 'Barlow Condensed','Arial Narrow',sans-serif;margin:18px 0 6px}
+details.guide ol.plain,details.guide ul{margin:0;padding-left:1.3rem;display:grid;gap:4px;max-width:78ch}
+.ctl{margin:0;max-width:78ch}
+.ctl dt{font-weight:600;margin-top:8px}
+.ctl dd{margin:0;color:var(--muted)}
+details.todo{margin-top:10px;font-size:.95rem}
+details.todo summary{cursor:pointer;font-weight:600}
+details.todo ol{margin:8px 0 6px;padding-left:1.3rem}
+details.todo li{margin:3px 0}
+.donewhen{margin:6px 0 0}
+
 /* explainer */
 details.how{margin-bottom:18px}
 details.how summary{cursor:pointer;font:700 1.6rem 'Barlow Condensed','Arial Narrow',sans-serif;line-height:1.1}
@@ -234,6 +249,51 @@ ol.steps span{font-size:.95rem;color:var(--muted)}
   <div class="teacher" id="tBanner" hidden><strong>Teacher mode is on.</strong> Each challenge also has a “Show an example” button. Remove “?teacher” from the web address to get the student version.</div>
 
   <nav class="prog" aria-label="Your progress"><ol id="prog"></ol></nav>
+
+  <details class="panel guide" id="guide" open>
+    <summary>How to use this page</summary>
+
+    <h3>Quick start</h3>
+    <ol class="plain">
+      <li>Read “How a presidential election works” below.</li>
+      <li>Lock in your two predictions.</li>
+      <li>Explore the map for a couple of minutes. Click states and watch the scoreboard.</li>
+      <li>Complete the three challenges in order. Press <strong>Check my work</strong> as often as you like.</li>
+      <li>Answer the five knowledge check questions.</li>
+      <li>Write your two reflections.</li>
+      <li>Type your name, press <strong>Copy results</strong>, and paste it into Canvas.</li>
+    </ol>
+    <p class="note" style="margin-top:8px">Your progress saves in this browser on this device. If you switch computers, you’ll start over.</p>
+
+    <h3>Controls</h3>
+    <dl class="ctl">
+      <dt>Paint states</dt>
+      <dd>Each click on a state cycles it through undecided (gray), Candidate A (blue), Candidate B (amber), then back to undecided. A click sets the vote to 55% / 45%.</dd>
+      <dt>Inspect only</dt>
+      <dd>Clicking selects a state without changing its color. Use this when you want to read the state panel or move a slider.</dd>
+      <dt>State panel (right side)</dt>
+      <dd>Shows how a state’s electoral votes are built. Drag the slider to set Candidate A’s share of the vote. Right of the center line, A wins the state. Left of it, B wins. Exactly 50 stays undecided.</dd>
+      <dt>Maine and Nebraska</dt>
+      <dd>Their panels have extra sliders for each congressional district.</dd>
+      <dt>Scoreboard</dt>
+      <dd>Shows each candidate’s electoral votes and the 270 line.</dd>
+      <dt>Popular vote vs. electoral vote</dt>
+      <dd>Compares the two bars. It needs all 51 states decided to show the full result.</dd>
+      <dt>Clear map and Random election</dt>
+      <dd>Start over, or fill the map with a fictional result.</dd>
+      <dt>Need a hint</dt>
+      <dd>Reveals one hint at a time, up to three. Your teacher can see how many you used.</dd>
+    </dl>
+
+    <h3>If something isn’t working</h3>
+    <ul>
+      <li><strong>A state changed color when I clicked it to select it:</strong> you’re in Paint mode. Switch to Inspect only first.</li>
+      <li><strong>A state turned amber when I dragged the slider:</strong> you dragged below 50. Drag it back to the right.</li>
+      <li><strong>Check says states are undecided:</strong> find the gray dashed tiles and give each one a winner.</li>
+      <li><strong>The popular vote bar is empty:</strong> set at least one state’s vote share, by clicking it in Paint mode or moving its slider.</li>
+      <li><strong>My results are blank after reopening:</strong> you may be on a different device or in a private window. Progress only saves in the same browser.</li>
+    </ul>
+  </details>
 
   <details class="panel how" open>
     <summary>Read this first: how a presidential election works</summary>
@@ -438,7 +498,7 @@ var topSet = function(){ return S.slice().sort(byEvDesc).slice(0,minN.n); };
 /* ---------- saved progress ---------- */
 var KEY = 'electoral-college-lab-v1';
 var P = {
-  name:'', copied:false,
+  name:'', copied:false, guideSeen:false,
   pred:{ n:'', yn:'', locked:false },
   done:[null,null,null], hints:[0,0,0], checks:[0,0,0],
   quiz:{ solved:[false,false,false,false,false], first:[null,null,null,null,null] },
@@ -452,6 +512,7 @@ function loadP(){
     if(!o || typeof o!=='object') return;
     if(typeof o.name==='string') P.name = o.name.slice(0,60);
     P.copied = !!o.copied;
+    P.guideSeen = !!o.guideSeen;
     if(o.pred && typeof o.pred==='object'){
       P.pred.n = String(o.pred.n||'').slice(0,4);
       P.pred.yn = (o.pred.yn==='yes' || o.pred.yn==='no') ? o.pred.yn : '';
@@ -746,6 +807,13 @@ function check3(){
 var missionDefs = [
   { title:'Win with the fewest states', short:'fewest states', check:check1, example:function(){ fewest(); },
     prompt:'Reach 270 electoral votes while winning as few states as you can.',
+    steps:[
+      'Pick one candidate to be the winner.',
+      'Click states to give them to that candidate, and watch the bar move toward the 270 line.',
+      'When the scoreboard shows 270 or more, press Check my work.',
+      'If the feedback says you’re not there yet, change your map and check again.'
+    ],
+    doneWhen:'the page confirms you reached 270 with as few statewide wins as it takes.',
     hints:[
       'Electoral votes follow population. Which states carry the most?',
       'Rather than painting many small states, start with the biggest ones and keep adding until you cross 270.',
@@ -753,6 +821,14 @@ var missionDefs = [
     ] },
   { title:'Lose the popular vote, win the presidency', short:'split decision', check:check2, example:function(){ splitMap(); },
     prompt:'Fill in all 51 states so one candidate wins the Electoral College while the other leads the popular vote. Use the vote-share sliders, not just clicks.',
+    steps:[
+      'Pick which candidate will win the Electoral College. The other candidate will lead the popular vote.',
+      'Decide all 51 states. No gray dashed tiles should be left, because the popular vote needs every state.',
+      'Don’t stop at clicking, because a click only sets a state to 55% / 45%. Switch to Inspect only, select a state, and drag its slider to set the exact margin.',
+      'After each change, compare the two bars in Popular vote vs. electoral vote.',
+      'Press Check my work. The feedback tells you what’s off.'
+    ],
+    doneWhen:'one candidate has 270 or more electoral votes and the other candidate leads the popular vote bar.',
     hints:[
       'You need two different kinds of margins: narrow wins in some places and huge losses in others.',
       'In a winner-take-all state, winning by 0.1 points earns the same electoral votes as winning by 30. Where would you rather run up the score?',
@@ -760,6 +836,13 @@ var missionDefs = [
     ] },
   { title:'Force a 269–269 tie', short:'tie', check:check3, example:function(){ tie(); },
     prompt:'Decide every state so both candidates finish with exactly 269 electoral votes.',
+    steps:[
+      'Decide every state.',
+      'Watch both totals. You need exactly 269 for each candidate.',
+      'When you’re close, change one state’s color and watch what happens to both totals.',
+      'Press Check my work.'
+    ],
+    doneWhen:'the scoreboard shows 269–269.',
     hints:[
       'The total is always 538. If one candidate has 269, what must the other have?',
       'Start with any complete map, then look for a flip. What happens to both totals when one state changes sides?',
@@ -777,6 +860,26 @@ missionDefs.forEach(function(m, mi){
     '<ol class="hints"></ol><div class="fb" role="status" aria-live="polite" hidden></div></div>';
   li.querySelector('.t').textContent = m.title;
   li.querySelector('.d').textContent = m.prompt;
+  var td = document.createElement('details');
+  td.className = 'todo';
+  var sm = document.createElement('summary');
+  sm.textContent = 'What to do';
+  td.appendChild(sm);
+  var tol = document.createElement('ol');
+  m.steps.forEach(function(st){
+    var tli = document.createElement('li');
+    tli.textContent = st;
+    tol.appendChild(tli);
+  });
+  td.appendChild(tol);
+  var dw = document.createElement('p');
+  dw.className = 'donewhen';
+  var dws = document.createElement('strong');
+  dws.textContent = 'You’re done when ';
+  dw.appendChild(dws);
+  dw.appendChild(document.createTextNode(m.doneWhen));
+  td.appendChild(dw);
+  li.querySelector('.mbody').insertBefore(td, li.querySelector('.mbtns'));
   m.li = li; m.fb = li.querySelector('.fb'); m.hl = li.querySelector('.hints'); m.hb = li.querySelector('.hnt');
 
   li.querySelector('.chk').addEventListener('click', function(){
@@ -1041,6 +1144,9 @@ function setMode(m){
 }
 function init(){
   loadP();
+  $('guide').open = !P.guideSeen;
+  P.guideSeen = true;
+  saveP();
   $('modePaint').addEventListener('click', function(){ setMode('paint'); });
   $('modeInspect').addEventListener('click', function(){ setMode('inspect'); });
   $('bClear').addEventListener('click', function(){ clearAll(); renderAll(); });
